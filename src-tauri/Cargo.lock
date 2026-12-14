@@ -53,7 +53,7 @@ dependencies = [
 [[package]]
 name = "aix-chess-compression"
 version = "0.1.1"
-source = "git+https://github.com/franciscoBSalgueiro/aix#9cacddc25f7a842699e1aa63b615e4604eec92b3"
+source = "git+https://github.com/franciscoBSalgueiro/aix#13ea5fd6530028edbde6ad5de929ea8de1531737"
 dependencies = [
  "bitm",
  "chess-huffman",
