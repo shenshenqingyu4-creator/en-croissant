@@ -258,17 +258,43 @@ pub fn run() {
         .setup(move |app| {
             log::info!("Setting up application");
 
-            let resource_dir = app
-                .path()
-                .resource_dir()
-                .expect("failed to resolve application resource directory");
-            let aixchess_extension_path = resource_dir.join("aixchess.duckdb_extension");
-            // linuxdeploy rewrites ELF files under usr/lib, disturbing DuckDB's footer.
-            #[cfg(target_os = "linux")]
-            let aixchess_extension_path = if aixchess_extension_path.is_file() {
-                aixchess_extension_path
-            } else {
-                resource_dir.join("../../libexec/en-croissant/aixchess.duckdb_extension")
+            // Android exposes bundled resources through asset://localhost rather than
+            // filesystem paths. DuckDB's LOAD command needs a real file, so materialize
+            // the ARM64 extension into the app-private data directory before opening DBs.
+            #[cfg(target_os = "android")]
+            let aixchess_extension_path = {
+                let asset = app
+                    .handle()
+                    .asset_resolver()
+                    .get("aixchess.duckdb_extension".to_string())
+                    .expect("aixchess DuckDB extension asset is missing from the APK");
+                let data_dir = app
+                    .path()
+                    .app_data_dir()
+                    .expect("failed to resolve application data directory");
+                std::fs::create_dir_all(&data_dir)
+                    .expect("failed to create application data directory");
+                let path = data_dir.join("aixchess.duckdb_extension");
+                std::fs::write(&path, asset.bytes())
+                    .expect("failed to extract aixchess DuckDB extension from APK assets");
+                path
+            };
+
+            #[cfg(not(target_os = "android"))]
+            let aixchess_extension_path = {
+                let resource_dir = app
+                    .path()
+                    .resource_dir()
+                    .expect("failed to resolve application resource directory");
+                let path = resource_dir.join("aixchess.duckdb_extension");
+                // linuxdeploy rewrites ELF files under usr/lib, disturbing DuckDB's footer.
+                #[cfg(target_os = "linux")]
+                let path = if path.is_file() {
+                    path
+                } else {
+                    resource_dir.join("../../libexec/en-croissant/aixchess.duckdb_extension")
+                };
+                path
             };
             let state = app.state::<AppState>();
             *state
