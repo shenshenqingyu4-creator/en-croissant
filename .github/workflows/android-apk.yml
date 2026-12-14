@@ -70,7 +70,7 @@ jobs:
           set -euo pipefail
           AIX_DIR="$RUNNER_TEMP/aix"
           git clone https://github.com/franciscoBSalgueiro/aix.git "$AIX_DIR"
-          git -C "$AIX_DIR" checkout 9cacddc25f7a842699e1aa63b615e4604eec92b3
+          git -C "$AIX_DIR" checkout 13ea5fd6530028edbde6ad5de929ea8de1531737
           git -C "$AIX_DIR" submodule update --init --recursive
           NDK="$ANDROID_NDK_HOME"
           export CMAKE_BUILD_PARALLEL_LEVEL=4
