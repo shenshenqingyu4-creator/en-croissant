@@ -1,6 +1,8 @@
 import { ActionIcon, Popover, Text } from "@mantine/core";
 import { IconPhotoPlus } from "@tabler/icons-react";
+import { appDataDir, join } from "@tauri-apps/api/path";
 import { open } from "@tauri-apps/plugin-dialog";
+import { readFile, remove, writeFile } from "@tauri-apps/plugin-fs";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { commands } from "@/bindings";
@@ -27,9 +29,27 @@ export default function ImportImageButton({
         filters: [{ name: t("Import.Image"), extensions: ["png", "jpg", "jpeg", "webp", "bmp"] }],
       });
       if (typeof selected !== "string") return;
-      const result = await commands.recognizeChessImage(selected);
-      if (result.status === "error") throw new Error(result.error);
-      onImport(`${result.data} w - - 0 1`);
+
+      // Android's document picker returns content:// URIs. The native image
+      // decoder consumes filesystem paths, so stage the selected bytes privately.
+      let imagePath = selected;
+      let temporaryImagePath: string | undefined;
+      if (selected.startsWith("content://")) {
+        const bytes = await readFile(selected);
+        temporaryImagePath = await join(await appDataDir(), "image-import-" + crypto.randomUUID());
+        await writeFile(temporaryImagePath, bytes);
+        imagePath = temporaryImagePath;
+      }
+
+      try {
+        const result = await commands.recognizeChessImage(imagePath);
+        if (result.status === "error") throw new Error(result.error);
+        onImport(`${result.data} w - - 0 1`);
+      } finally {
+        if (temporaryImagePath) {
+          await remove(temporaryImagePath).catch(() => undefined);
+        }
+      }
     } catch (error) {
       setError(String(error));
     } finally {
