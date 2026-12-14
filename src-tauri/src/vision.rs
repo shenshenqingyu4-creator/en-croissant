@@ -9,6 +9,26 @@ use tauri::Manager;
 #[tauri::command]
 #[specta::specta]
 pub async fn recognize_chess_image(app: tauri::AppHandle, path: String) -> Result<String, String> {
+    // Android bundles resources inside the APK asset manager. Candle needs a
+    // regular filesystem path, so extract the model into app-private storage.
+    #[cfg(target_os = "android")]
+    let model = {
+        let asset = app
+            .asset_resolver()
+            .get("vision/chessq-lite-v4.safetensors".to_string())
+            .ok_or_else(|| "Bundled ChessQ model asset is missing".to_string())?;
+        let model_dir = app
+            .path()
+            .app_data_dir()
+            .map_err(|e| e.to_string())?
+            .join("vision");
+        std::fs::create_dir_all(&model_dir).map_err(|e| e.to_string())?;
+        let path = model_dir.join("chessq-lite-v4.safetensors");
+        std::fs::write(&path, asset.bytes()).map_err(|e| e.to_string())?;
+        path
+    };
+
+    #[cfg(not(target_os = "android"))]
     let model = app
         .path()
         .resolve(
