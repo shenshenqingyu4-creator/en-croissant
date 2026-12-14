@@ -72,6 +72,27 @@ jobs:
           git clone https://github.com/franciscoBSalgueiro/aix.git "$AIX_DIR"
           git -C "$AIX_DIR" checkout 13ea5fd6530028edbde6ad5de929ea8de1531737
           git -C "$AIX_DIR" submodule update --init --recursive
+
+          # The pinned DuckDB headers moved vector helpers into common/vector,
+          # and ToUnifiedFormat now requires the input cardinality.
+          python3 - "$AIX_DIR" <<'PY'
+          import pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          header = root / "src/include/aixchess_functions.hpp"
+          text = header.read_text()
+          marker = '#include "duckdb.hpp"'
+          additions = marker + '\n#include "duckdb/common/vector/flat_vector.hpp"\n#include "duckdb/common/vector/list_vector.hpp"\n#include "duckdb/common/vector/struct_vector.hpp"'
+          if "duckdb/common/vector/flat_vector.hpp" not in text:
+              text = text.replace(marker, additions, 1)
+          text = text.replace("vector.ToUnifiedFormat(format);", "vector.ToUnifiedFormat(count, format);")
+          header.write_text(text)
+          clocks = root / "src/functions/clocks_to_move_times.cpp"
+          text = clocks.read_text()
+          text = text.replace("clocks_vector.ToUnifiedFormat(clocks_uvf);", "clocks_vector.ToUnifiedFormat(count, clocks_uvf);")
+          text = text.replace("args.data[1].ToUnifiedFormat(increments_uvf);", "args.data[1].ToUnifiedFormat(count, increments_uvf);")
+          clocks.write_text(text)
+          PY
+
           NDK="$ANDROID_NDK_HOME"
           export CMAKE_BUILD_PARALLEL_LEVEL=4
           export CARGO_BUILD_JOBS=4
