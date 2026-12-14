@@ -216,7 +216,10 @@ fn main() {
         },
     ];
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let builder = builder
         .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
             if let Some(file) = file_from_args(&args, &cwd) {
                 if let Err(err) = app.emit_to("main", "open-cli-file", file) {
@@ -229,7 +232,6 @@ fn main() {
                 let _ = window.set_focus();
             }
         }))
-        .plugin(tauri_plugin_deep_link::init())
         // Don't restore visibility: the window stays hidden until the frontend
         // has rendered (see close_splashscreen), avoiding a white flash.
         .plugin(
@@ -239,7 +241,10 @@ fn main() {
                         & !tauri_plugin_window_state::StateFlags::VISIBLE,
                 )
                 .build(),
-        )
+        );
+
+    builder
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_process::init())
         .plugin(
             tauri_plugin_log::Builder::default()
