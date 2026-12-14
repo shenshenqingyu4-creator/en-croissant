@@ -1,0 +1,20 @@
+{
+  "build": {
+    "beforeBuildCommand": "pnpm build-vite"
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["apk"],
+    "resources": []
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "En Croissant",
+        "visible": true,
+        "decorations": false,
+        "resizable": true
+      }
+    ]
+  }
+}
