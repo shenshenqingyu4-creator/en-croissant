@@ -72,22 +72,24 @@ jobs:
           git clone https://github.com/franciscoBSalgueiro/aix.git "$AIX_DIR"
           git -C "$AIX_DIR" checkout 13ea5fd6530028edbde6ad5de929ea8de1531737
           git -C "$AIX_DIR" submodule update --init --recursive
+          # The Rust app bundles DuckDB 2.0.0. Build the loadable extension against
+          # the exact same DuckDB commit; loading an extension built against a
+          # different DuckDB ABI is not safe.
+          DUCKDB_COMMIT=d54cbbe3df17e8e5ce68312f483b4155836112aa
+          git -C "$AIX_DIR/duckdb" fetch --depth 1 origin "$DUCKDB_COMMIT"
+          git -C "$AIX_DIR/duckdb" checkout --detach "$DUCKDB_COMMIT"
 
-          # Adapt AIX's vector calls to the DuckDB revision pinned by its submodule.
-          # In this revision these helpers live in common/types/vector.hpp and use
-          # GetData/Validity/GetEntry rather than the newer Mutable/Child names.
+          # The AIX source predates DuckDB 2.0's count-free ToUnifiedFormat API.
+          # Keep the extension source compatible with the exact DuckDB used by Rust.
           python3 - "$AIX_DIR" <<'PY'
           import pathlib, sys
           root = pathlib.Path(sys.argv[1])
           files = [root / "src/include/aixchess_functions.hpp"]
           files += list((root / "src/functions").glob("*.cpp"))
           replacements = {
-              "vector.ToUnifiedFormat(format);": "vector.ToUnifiedFormat(count, format);",
-              "clocks_vector.ToUnifiedFormat(clocks_uvf);": "clocks_vector.ToUnifiedFormat(count, clocks_uvf);",
-              "args.data[1].ToUnifiedFormat(increments_uvf);": "args.data[1].ToUnifiedFormat(count, increments_uvf);",
-              "FlatVector::GetDataMutable<": "FlatVector::GetData<",
-              "FlatVector::ValidityMutable(": "FlatVector::Validity(",
-              "ListVector::GetChildMutable(": "ListVector::GetEntry(",
+              "vector.ToUnifiedFormat(count, format);": "vector.ToUnifiedFormat(format);",
+              "clocks_vector.ToUnifiedFormat(count, clocks_uvf);": "clocks_vector.ToUnifiedFormat(clocks_uvf);",
+              "args.data[1].ToUnifiedFormat(count, increments_uvf);": "args.data[1].ToUnifiedFormat(increments_uvf);",
           }
           for path in files:
               text = path.read_text()
