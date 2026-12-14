@@ -6,6 +6,7 @@
     "active": true,
     "resources": {
       "../sound/": "sound/",
+      "../aixchess.duckdb_extension": "aixchess.duckdb_extension",
       "resources/vision/": "vision/"
     }
   },
