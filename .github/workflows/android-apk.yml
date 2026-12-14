@@ -96,7 +96,22 @@ jobs:
         env:
           NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
           ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
-        run: pnpm tauri android build --apk --target aarch64 --config src-tauri/tauri.android.conf.json
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Maven Central occasionally responds with HTTP 429 on fresh hosted runners.
+          # Retry the Gradle build so successful dependency downloads remain cached.
+          for attempt in 1 2 3 4 5; do
+            echo "Android APK build attempt ${attempt}/5"
+            if pnpm tauri android build --apk --target aarch64 --config src-tauri/tauri.android.conf.json; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 5 ]; then
+              sleep $((attempt * 30))
+            fi
+          done
+          echo "Android APK build failed after five attempts." >&2
+          exit 1
       - name: Sign APK for installation
         shell: bash
         run: |
