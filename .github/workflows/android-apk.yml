@@ -114,9 +114,15 @@ jobs:
           set -euo pipefail
           unzip -t en-croissant-android-arm64.apk
           CONTENTS="$(unzip -Z1 en-croissant-android-arm64.apk)"
-          [[ "$CONTENTS" == *"lib/arm64-v8a/libapp.so"* ]]
+          # Tauri Android names the Rust JNI library after the Cargo lib target.
+          [[ "$CONTENTS" == *"lib/arm64-v8a/liben_croissant_lib.so"* ]]
+          [[ "$CONTENTS" == *"assets/aixchess.duckdb_extension"* ]]
+          # Verify the packaged native library itself is AArch64, not just the build target.
+          unzip -p en-croissant-android-arm64.apk lib/arm64-v8a/liben_croissant_lib.so > "$RUNNER_TEMP/liben_croissant_lib.so"
+          readelf -h "$RUNNER_TEMP/liben_croissant_lib.so" | grep -q 'AArch64'
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging en-croissant-android-arm64.apk)"
           printf '%s\n' "$BADGING" | sed -n '1p'
+          grep -q "^package: name='org.encroissant.app'" <<< "$BADGING"
       - uses: actions/upload-artifact@v4
         with:
           name: en-croissant-android-arm64
