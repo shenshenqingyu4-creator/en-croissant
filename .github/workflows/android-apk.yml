@@ -73,6 +73,8 @@ jobs:
           git -C "$AIX_DIR" checkout 9cacddc25f7a842699e1aa63b615e4604eec92b3
           git -C "$AIX_DIR" submodule update --init --recursive
           NDK="$ANDROID_NDK_HOME"
+          export CMAKE_BUILD_PARALLEL_LEVEL=4
+          export CARGO_BUILD_JOBS=4
           TOOLCHAIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
           export PATH="$TOOLCHAIN:$PATH"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TOOLCHAIN/aarch64-linux-android24-clang"
