@@ -275,8 +275,18 @@ pub fn run() {
                 std::fs::create_dir_all(&data_dir)
                     .expect("failed to create application data directory");
                 let path = data_dir.join("aixchess.duckdb_extension");
-                std::fs::write(&path, asset.bytes())
+                let temporary_path = data_dir.join("aixchess.duckdb_extension.tmp");
+                std::fs::write(&temporary_path, asset.bytes())
                     .expect("failed to extract aixchess DuckDB extension from APK assets");
+                // Android 14+ requires dynamically loaded code to be read-only.
+                let mut permissions = std::fs::metadata(&temporary_path)
+                    .expect("failed to inspect extracted aixchess extension")
+                    .permissions();
+                permissions.set_readonly(true);
+                std::fs::set_permissions(&temporary_path, permissions)
+                    .expect("failed to mark aixchess extension read-only");
+                std::fs::rename(&temporary_path, &path)
+                    .expect("failed to install extracted aixchess extension");
                 path
             };
 
