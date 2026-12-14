@@ -104,6 +104,13 @@ jobs:
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           "$BUILD_TOOLS/apksigner" sign --ks "$KEYSTORE" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out en-croissant-android-arm64.apk "$APK"
           "$BUILD_TOOLS/apksigner" verify --verbose en-croissant-android-arm64.apk
+      - name: Verify APK package and ARM64 native library
+        shell: bash
+        run: |
+          set -euo pipefail
+          unzip -t en-croissant-android-arm64.apk
+          unzip -l en-croissant-android-arm64.apk | grep -q 'lib/arm64-v8a/libapp.so'
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging en-croissant-android-arm64.apk | head -n 1
       - uses: actions/upload-artifact@v4
         with:
           name: en-croissant-android-arm64
