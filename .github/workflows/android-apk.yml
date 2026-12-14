@@ -64,13 +64,6 @@ jobs:
           cargo install cargo-ndk --locked
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Cache Android AIX extension build
-        uses: actions/cache@v4
-        with:
-          path: |
-            ${{ runner.temp }}/aix/build/release
-            ${{ runner.temp }}/aix/aixrs/target
-          key: aix-android-arm64-duckdb-2.0.0-ndk-27.2.12479018
       - name: Build AIX DuckDB extension for Android ARM64
         shell: bash
         run: |
