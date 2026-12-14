@@ -4,7 +4,10 @@
   },
   "bundle": {
     "active": true,
-    "resources": []
+    "resources": {
+      "../sound/": "sound/",
+      "resources/vision/": "vision/"
+    }
   },
   "app": {
     "windows": [
