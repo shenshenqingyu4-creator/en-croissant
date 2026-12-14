@@ -73,24 +73,27 @@ jobs:
           git -C "$AIX_DIR" checkout 13ea5fd6530028edbde6ad5de929ea8de1531737
           git -C "$AIX_DIR" submodule update --init --recursive
 
-          # The pinned DuckDB headers moved vector helpers into common/vector,
-          # and ToUnifiedFormat now requires the input cardinality.
+          # Adapt AIX's vector calls to the DuckDB revision pinned by its submodule.
+          # In this revision these helpers live in common/types/vector.hpp and use
+          # GetData/Validity/GetEntry rather than the newer Mutable/Child names.
           python3 - "$AIX_DIR" <<'PY'
           import pathlib, sys
           root = pathlib.Path(sys.argv[1])
-          header = root / "src/include/aixchess_functions.hpp"
-          text = header.read_text()
-          marker = '#include "duckdb.hpp"'
-          additions = marker + '\n#include "duckdb/common/vector/flat_vector.hpp"\n#include "duckdb/common/vector/list_vector.hpp"\n#include "duckdb/common/vector/struct_vector.hpp"'
-          if "duckdb/common/vector/flat_vector.hpp" not in text:
-              text = text.replace(marker, additions, 1)
-          text = text.replace("vector.ToUnifiedFormat(format);", "vector.ToUnifiedFormat(count, format);")
-          header.write_text(text)
-          clocks = root / "src/functions/clocks_to_move_times.cpp"
-          text = clocks.read_text()
-          text = text.replace("clocks_vector.ToUnifiedFormat(clocks_uvf);", "clocks_vector.ToUnifiedFormat(count, clocks_uvf);")
-          text = text.replace("args.data[1].ToUnifiedFormat(increments_uvf);", "args.data[1].ToUnifiedFormat(count, increments_uvf);")
-          clocks.write_text(text)
+          files = [root / "src/include/aixchess_functions.hpp"]
+          files += list((root / "src/functions").glob("*.cpp"))
+          replacements = {
+              "vector.ToUnifiedFormat(format);": "vector.ToUnifiedFormat(count, format);",
+              "clocks_vector.ToUnifiedFormat(clocks_uvf);": "clocks_vector.ToUnifiedFormat(count, clocks_uvf);",
+              "args.data[1].ToUnifiedFormat(increments_uvf);": "args.data[1].ToUnifiedFormat(count, increments_uvf);",
+              "FlatVector::GetDataMutable<": "FlatVector::GetData<",
+              "FlatVector::ValidityMutable(": "FlatVector::Validity(",
+              "ListVector::GetChildMutable(": "ListVector::GetEntry(",
+          }
+          for path in files:
+              text = path.read_text()
+              for old, new in replacements.items():
+                  text = text.replace(old, new)
+              path.write_text(text)
           PY
 
           NDK="$ANDROID_NDK_HOME"
