@@ -84,7 +84,16 @@ jobs:
           python3 - "$AIX_DIR" <<'PY'
           import pathlib, sys
           root = pathlib.Path(sys.argv[1])
-          files = [root / "src/include/aixchess_functions.hpp"]
+          header = root / "src/include/aixchess_functions.hpp"
+          header_text = header.read_text()
+          marker = '#include "duckdb.hpp"'
+          vector_includes = marker + '\n#include "duckdb/common/vector/flat_vector.hpp"\n#include "duckdb/common/vector/list_vector.hpp"\n#include "duckdb/common/vector/struct_vector.hpp"'
+          if "duckdb/common/vector/flat_vector.hpp" not in header_text:
+              if marker not in header_text:
+                  raise SystemExit("Could not find DuckDB umbrella include in AIX header")
+              header_text = header_text.replace(marker, vector_includes, 1)
+              header.write_text(header_text)
+          files = [header]
           files += list((root / "src/functions").glob("*.cpp"))
           replacements = {
               "vector.ToUnifiedFormat(count, format);": "vector.ToUnifiedFormat(format);",
