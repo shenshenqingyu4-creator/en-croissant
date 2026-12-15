@@ -40,7 +40,7 @@ export default function EngineForm({
     .otherwise(() => []);
 
   const inspectEngine = async (path: string) => {
-    await commands.setFileAsExecutable(path);
+    unwrap(await commands.setFileAsExecutable(path));
     config.current = unwrap(await commands.getEngineConfig(path));
     form.setFieldValue("path", path);
     form.setFieldValue("name", config.current.name);
