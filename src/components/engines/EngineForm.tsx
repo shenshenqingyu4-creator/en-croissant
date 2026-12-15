@@ -1,8 +1,8 @@
 import { Alert, Button, Input, NumberInput, Text, TextInput } from "@mantine/core";
 import type { UseFormReturnType } from "@mantine/form";
-import { open } from "@tauri-apps/plugin-dialog";
 import { resolve } from "@tauri-apps/api/path";
-import { writeFile } from "@tauri-apps/plugin-fs";
+import { open } from "@tauri-apps/plugin-dialog";
+import { readFile, writeFile } from "@tauri-apps/plugin-fs";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { match } from "ts-pattern";
@@ -26,7 +26,6 @@ export default function EngineForm({
 
   const { os } = usePlatform();
   const config = useRef<{ name: string; options: UciOptionConfig[] } | null>(null);
-  const androidFileInput = useRef<HTMLInputElement>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const settings = config.current?.options
     .filter((o) => requiredEngineSettings.includes(o.value.name))
@@ -48,13 +47,15 @@ export default function EngineForm({
     setImportError(null);
   };
 
-  const importAndroidEngine = async (file: File) => {
-    // Android's document picker returns a content:// URI. It is not a POSIX
-    // executable path, so copy the selected bytes into app-private storage first.
+  const importAndroidEngine = async (contentUri: string) => {
+    // Android's document picker returns a content:// URI, not a POSIX path.
+    // Tauri's Android fs plugin resolves content URIs through ContentResolver;
+    // copy the bytes into app-private storage before trying to execute the engine.
+    const bytes = await readFile(contentUri);
+    const uriName = decodeURIComponent(contentUri.split("/").pop()?.split(":").pop() || "engine");
+    const safeName = uriName.replace(/[^a-zA-Z0-9._-]/g, "_") || "engine";
     const enginesDir = await getEnginesDir();
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_") || "engine";
     const destination = await resolve(enginesDir, `${crypto.randomUUID()}-${safeName}`);
-    const bytes = new Uint8Array(await file.arrayBuffer());
     await writeFile(destination, bytes);
     await inspectEngine(destination);
   };
@@ -65,24 +66,6 @@ export default function EngineForm({
         onSubmit({ ...values, loaded: true, settings: settings || [] }),
       )}
     >
-      {os === "android" && (
-        <input
-          ref={androidFileInput}
-          type="file"
-          accept="*/*"
-          hidden
-          onChange={async (event) => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = "";
-            if (!file) return;
-            try {
-              await importAndroidEngine(file);
-            } catch (error) {
-              setImportError(error instanceof Error ? error.message : String(error));
-            }
-          }}
-        />
-      )}
       <FileInput
         label={t("Engines.Add.BinaryFile")}
         description={t("Engines.Add.BinaryFile.Desc")}
@@ -90,16 +73,16 @@ export default function EngineForm({
         withAsterisk
         onClick={async () => {
           try {
-            if (os === "android") {
-              androidFileInput.current?.click();
-              return;
-            }
             const selected = await open({
               multiple: false,
               filters,
             });
             if (!selected) return;
-            await inspectEngine(selected as string);
+            if (os === "android") {
+              await importAndroidEngine(selected as string);
+            } else {
+              await inspectEngine(selected as string);
+            }
           } catch (error) {
             setImportError(error instanceof Error ? error.message : String(error));
           }
